@@ -33,8 +33,8 @@ function Poster({movie}){
 
 const keyFor = (source, comment) => source + ":" + comment.id;
 
-async function postJson(path,body,scraperCode){
-  const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json",...(scraperCode?{"x-cinesense-scraper-key":scraperCode}:{})},body:JSON.stringify(body)});
+async function postJson(path,body){
+  const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   const data=await response.json();
   if(!response.ok)throw Error(data.error||"خطا در ارتباط با سرور");
   return data;
@@ -56,9 +56,7 @@ export default function MultiSourcePage(){
   const [movies,setMovies]=useState([]);
   const [selectedMovie,setSelectedMovie]=useState(null);
   const [sources,setSources]=useState(["tmdb"]);
-  const [scraperKey,setScraperKey]=useState("");
   const [maxComments,setMaxComments]=useState(10);
-  const [secretVisible,setSecretVisible]=useState(false);
   const [view,setView]=useState("studio");
   const [activeSource,setActiveSource]=useState("all");
   const [activeSentiment,setActiveSentiment]=useState("all");
@@ -136,12 +134,12 @@ export default function MultiSourcePage(){
       if(ordinary.length){
         requests.push(postJson("/api/analyze-movie",{
           sources:ordinary,requestedSources:sources,tmdbId:selectedMovie?.id,movieTitle:selectedMovie?.title,maxComments:Number(maxComments)
-        },scraperKey).then(data=>({type:"ordinary",data})));
+        }).then(data=>({type:"ordinary",data})));
       }
       if(sources.includes("digimoviez")){
         requests.push(postJson("/api/fetch-comments",{
           tmdbId:selectedMovie?.id,movieTitle:selectedMovie?.title,requestedSources:sources,maxComments:Math.min(10,Number(maxComments))
-        },scraperKey).then(data=>({type:"digimoviez",data})));
+        }).then(data=>({type:"digimoviez",data})));
       }
       const settled=await Promise.allSettled(requests);
       const groups=[],errors=[];
@@ -212,7 +210,6 @@ export default function MultiSourcePage(){
 
   const stats=reviewAIStats(result,aiResults);
   const disabled=loading||!sources.length||!selectedMovie||sources.some(s=>!providers?.[s]?.enabled)
-    ||((sources.includes("youtube")||sources.includes("digimoviez"))&&!scraperKey.trim()&&!authUser)
     ||Number(maxComments)<1||Number(maxComments)>30;
   const filmCount=result?.sources.filter(g=>g.category==="film").reduce((n,g)=>n+g.comments.length,0)||0;
   const totalCount=result?.sources.reduce((n,g)=>n+g.comments.length,0)||0;
@@ -227,7 +224,6 @@ export default function MultiSourcePage(){
     .filter(c=>(aiResults[keyFor(c.source,c)]?.sentiment||"Unclassified")===seg.id).length||0}));
   const classified=stats?.classified||0;
   const pct=(count,total)=>total?Math.round(100*count/total):0;
-  const protectedSelected=sources.includes("youtube")||sources.includes("digimoviez");
 
   return <main className="cr-shell" dir="rtl">
     <aside className="cr-rail" aria-label="نوار ابزار CineSense">
@@ -331,20 +327,8 @@ export default function MultiSourcePage(){
                       {[5,10,20,30].map(n=><option key={n} value={n}>{n}</option>)}
                     </select>
                   </div>
-                  <div>
-                    <label htmlFor="cr-access-key">کد دسترسی منابع محافظت‌شده</label>
-                    <div className="cr-inline-eye">
-                      <input id="cr-access-key" className="cr-textfield" type={secretVisible?"text":"password"}
-                        autoComplete="off" value={scraperKey}
-                        onChange={e=>setScraperKey(e.target.value)} placeholder="کد خصوصی CineSense"/>
-                      <button className="cr-quiet-button" type="button" title={secretVisible?"پنهان‌کردن":"نمایش"}
-                        aria-label={secretVisible?"پنهان‌کردن کد":"نمایش کد"}
-                        onClick={()=>setSecretVisible(!secretVisible)}><Icon name="eye" size={16}/></button>
-                    </div>
-                  </div>
                 </div>
               </details>
-              {protectedSelected&&!scraperKey.trim()&&!authUser&&<div className="cr-access-note">برای این منابع وارد حساب کاربری شو یا کد خصوصی را وارد کن.</div>}
               <div className="cr-access-note">{modelPreviouslyLoaded?"مدل AI قبلاً روی این مرورگر اجرا شده و معمولاً از کش بارگذاری می‌شود.":"مدل AI در اولین تحلیل دانلود و در کش مرورگر نگهداری می‌شود."} {storageMessage}</div>
               {error&&<div className="cr-status" data-danger="true" role="alert"><Icon name="info" size={16}/>{error}</div>}
               <div className="cr-rule"/>

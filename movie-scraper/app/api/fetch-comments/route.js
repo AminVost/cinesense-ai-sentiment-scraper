@@ -1,5 +1,4 @@
 import { jsonError, readInput } from "../../../lib/vercel-api";
-import { isAuthorizedScrape, scraperEnabled } from "../../../lib/scraper-access";
 import { discoverAndScrapeDigiMoviez } from "../../../lib/digimoviez";
 import { unstable_cache } from "next/cache";
 import { acquireSlot, consumeLimit, limitResponse, requesterKey } from "../../../lib/request-guard";
@@ -15,13 +14,9 @@ const cachedScrape=unstable_cache(
 );
 
 export async function POST(request){
-  const owner=scraperEnabled()&&isAuthorizedScrape(request);
-  let user=null;
   try{
-    if(!owner){
-      user=await currentUser(request);
-      if(!user)return Response.json({error:"برای DigiMoviez وارد حساب تأییدشده شوید یا کد خصوصی را وارد کنید."},
-        {status:401,headers:{"Cache-Control":"no-store"}});
+    const user=await currentUser(request);
+    if(user){
       const quota=await sharedRateLimit("digimoviez-user-minute",user.id,3,60);
       if(!quota.allowed)return limitResponse(quota.retryAfter);
     }

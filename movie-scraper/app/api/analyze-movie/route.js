@@ -1,5 +1,4 @@
 import { analyzeMovie, jsonError, readInput } from "../../../lib/vercel-api";
-import { isAuthorizedScrape, scraperEnabled } from "../../../lib/scraper-access";
 import { consumeLimit, limitResponse, requesterKey } from "../../../lib/request-guard";
 import { currentUser, recordHistory } from "../../../lib/auth.js";
 import { sharedRateLimit } from "../../../lib/db-rate.js";
@@ -9,12 +8,9 @@ export async function POST(req) {
   try {
     const input = await readInput(req);
     const youtube = Array.isArray(input.sources) && input.sources.includes("youtube");
-    let user = null;
     if (youtube) {
-      const owner = scraperEnabled() && isAuthorizedScrape(req);
-      if (!owner) {
-        user = await currentUser(req);
-        if (!user) return Response.json({error:"برای YouTube وارد حساب تأییدشده شوید یا کد خصوصی را وارد کنید."},{status:401});
+      const user = await currentUser(req);
+      if (user) {
         const allowance = await sharedRateLimit("youtube-user-minute",user.id,6,60);
         if (!allowance.allowed) return limitResponse(allowance.retryAfter);
       }
